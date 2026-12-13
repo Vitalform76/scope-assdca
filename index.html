@@ -32,7 +32,7 @@ header{background:var(--pan)}header b{margin-right:auto}
 .word{font-size:21px;font-weight:800;line-height:1.15}.word em{font-style:normal;color:#E63946}.word i{font-style:normal;font-size:11px;font-weight:500;color:var(--mut)}header button,header select{padding:6px 9px;font-size:14px}header small{color:var(--al);font-weight:700;display:block;font-size:11px}
 </style>
 <header>
-  <b class="brand"><svg class="logo" viewBox="6 2 88 86" aria-hidden="true"><rect x="14" y="24" width="72" height="46" rx="7" fill="none" stroke="#fff" stroke-width="4.5"/><path d="M37 79h26M50 70v9" stroke="#fff" stroke-width="4.5" stroke-linecap="round" fill="none"/><path d="M21 49h15l5-10 8 24 7-20 4 6h19" fill="none" stroke="#E63946" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="39" y="6" width="22" height="22" rx="6" fill="#E63946"/><path d="M50 11v12M44 17h12" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/></svg><span><span class="word">My<em>Scope</em> <i>v9</i></span><small>SIMULATION – pas un dispositif médical</small></span></b>
+  <b class="brand"><svg class="logo" viewBox="6 2 88 86" aria-hidden="true"><rect x="14" y="24" width="72" height="46" rx="7" fill="none" stroke="#fff" stroke-width="4.5"/><path d="M37 79h26M50 70v9" stroke="#fff" stroke-width="4.5" stroke-linecap="round" fill="none"/><path d="M21 49h15l5-10 8 24 7-20 4 6h19" fill="none" stroke="#E63946" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="39" y="6" width="22" height="22" rx="6" fill="#E63946"/><path d="M50 11v12M44 17h12" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/></svg><span><span class="word">My<em>Scope</em> <i>v10</i></span><small>SIMULATION – pas un dispositif médical</small></span></b>
   <span id="sync" style="color:var(--mut);font-size:12px">Connexion…</span>
   <select id="poste" aria-label="Poste" style="min-height:48px"><option value="A">Poste A</option><option value="B">Poste B</option><option value="C">Poste C</option><option value="D">Poste D</option></select>
   <b id="chrono" style="margin:0;font-size:22px;font-variant-numeric:tabular-nums">⏱ 00:00</b>
@@ -559,8 +559,13 @@ const EFFECTS={
  "Arrêt cardiaque (FV)":{},"Arrêt cardiaque (asystolie)":{}
 };
 const ROSC={rhythm:'sinus',fc:95,spo:90,fr:10,sys:100,dia:60};
+/* valeurs d'avant les gestes, pour pouvoir les annuler */
+let base={};
+const patchOf=n=>n==='Choc DAE : reprise'?ROSC:((EFFECTS[scen]||{})[n]||[{}])[0];
 function gesture(name){
   flush();
+  if(!done.length)base={};
+  for(const k in patchOf(name))if(!(k in base))base[k]=target[k];
   lastAct=Date.now();
   const v={...target};
   const did=[...done.filter(n=>n!==name&&!(name.endsWith('la RCP')&&n.endsWith('la RCP'))),name];
@@ -574,10 +579,20 @@ function gesture(name){
   const [patch,ramp]=(EFFECTS[scen]||{})[name]||[{},0];
   tx({...v,...patch},{ramp,cpr,ev:'Geste : '+name});
 }
+function cancel(name){
+  flush();
+  lastAct=Date.now();
+  const rest=done.filter(n=>n!==name),v={...target};
+  for(const k in patchOf(name)){
+    const other=[...rest].reverse().find(n=>k in patchOf(n));
+    if(other)v[k]=patchOf(other)[k];else if(k in base){v[k]=base[k];delete base[k];}
+  }
+  send(v,{done:rest,cpr:name==='Démarrer la RCP'?false:cpr,ev:'Geste annulé : '+name});
+}
 function gestures(){
   const list=scen.startsWith('Arrêt')?['Démarrer la RCP','Arrêter la RCP','Choc DAE : reprise','Choc DAE : sans effet',O2]
     :[O2,POS,"Arrêt de l'hémorragie",'Resucrage','Couvrir / isoler','Refroidir'];
-  $('gestes').replaceChildren(...list.map(n=>{const b=document.createElement('button');b.textContent=n;b.dataset.g=n;b.dataset.i=ICON[n]||'';b.onclick=()=>gesture(n);return b;}));
+  $('gestes').replaceChildren(...list.map(n=>{const b=document.createElement('button');b.textContent=n;b.dataset.g=n;b.dataset.i=ICON[n]||'';b.onclick=()=>done.includes(n)?cancel(n):gesture(n);return b;}));
   marks();
 }
 for(const [name,d] of Object.entries(PRESETS)){
