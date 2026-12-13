@@ -9,4 +9,4 @@ Scope d'entraînement pour secouristes : simulation d'un moniteur multiparamétr
 2. Tablette des secouristes : « Écran scope ». Un code de séance à 6 caractères s'affiche en haut.
 3. Tablette du formateur : saisir ce code, puis « Télécommande ».
 
-La liaison utilise [PeerJS](https://peerjs.com) (licence MIT, voir LICENSE-peerjs) : un serveur public met les tablettes en relation, puis les données passent entre elles. Aucune donnée personnelle ne doit être saisie./
+La liaison utilise [PeerJS](https://peerjs.com) (licence MIT, voir LICENSE-peerjs) : un serveur public met les tablettes en relation, puis les données passent entre elles. Aucune donnée personnelle ne doit être saisie.
