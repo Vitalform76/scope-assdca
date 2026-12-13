@@ -1,6 +1,6 @@
-# scope-assdca
+# MyScope
 
-Scope d'entraînement pour secouristes : simulation d'un moniteur multiparamétrique sur tablette tactile.
+Le scope d'entraînement du secouriste (ASSDCA) : simulation d'un moniteur multiparamétrique sur tablette tactile.
 
 **Simulation uniquement, ce n'est pas un dispositif médical.** Les valeurs des scénarios et les effets des gestes sont indicatifs et à valider avec les référentiels en vigueur.
 
