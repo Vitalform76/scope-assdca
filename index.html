@@ -63,6 +63,24 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 .mn span{background:var(--pan);border-radius:6px;padding:3px 6px}.mn b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
 #mirror{position:sticky;top:-12px;z-index:3}
 @media (min-width:700px){#mirror{max-width:none;display:grid;grid-template-columns:1fr 1.2fr;column-gap:8px}#mState{grid-column:1/-1}.mw{grid-column:1}.mn{grid-column:2;grid-row:2/span 3}}
+#form{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:10px;max-width:none;overflow:hidden;min-height:0;padding:8px}
+#side{display:grid;gap:6px;align-content:start;min-width:0}#side p{margin:0}
+#mirror{position:static;margin:0;max-width:none}
+#main{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
+#tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#tabs button{font-weight:700;padding:6px}
+.tab{flex:1;overflow:auto;min-height:0}.tab h2{margin:8px 0}
+.grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+#form button.on{background:#1d6b46;border-color:#3ee06a;box-shadow:inset 0 0 0 2px #3ee06a}
+#form button.team{border:2px dashed #38d6f5}
+#form #tabs button.on{background:#155a8a;border-color:#38d6f5;box-shadow:none}
+@media (orientation:landscape) and (min-width:900px){
+ #form{grid-template-columns:330px minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+ #side{overflow:auto}
+ #mirror{display:block}.mw{grid-column:auto}.mn{grid-column:auto;grid-row:auto}
+}
+@media (orientation:portrait){#now{font-size:13px}.mw{height:24px}}
+@media (max-height:620px){header{padding:4px 8px}#actions button{min-height:48px!important}.mw{display:none}}
 #role{position:fixed;inset:0;z-index:9;background:var(--bg);display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center;padding:20px;text-align:center}
 #role button{width:min(520px,100%);min-height:120px;font-size:22px;font-weight:700}
 #now{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0;font-variant-numeric:tabular-nums}
@@ -100,7 +118,7 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 </main>
 
 <style>
-#form{flex:1;overflow:auto;padding:12px;max-width:900px;width:100%;margin:auto}
+#form{flex:1;overflow:auto;padding:12px;max-width:1200px;width:100%;margin:auto}
 #form h2{font-size:14px;margin:18px 0 8px;color:var(--mut)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
 .grid>button{min-height:60px}
@@ -112,40 +130,59 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 #log{list-style:none;padding:0;margin:0}#log li{padding:8px 0;border-bottom:1px solid var(--line)}#log time{color:var(--mut);margin-right:8px}
 </style>
 <section id="form" class="hide">
-  <div id="mirror">
-    <p id="mState">Aperçu de l'écran secouristes</p>
-    <div class="mw" style="color:var(--fc)"><canvas id="mEcg"></canvas></div>
-    <div class="mw" style="color:var(--spo)"><canvas id="mPleth"></canvas></div>
-    <div class="mw" style="color:var(--fr)"><canvas id="mResp"></canvas></div>
-    <div class="mn">
-      <span style="color:var(--fc)">FC<b id="m_fc">--</b></span><span style="color:var(--spo)">SpO₂<b id="m_spo">--</b></span><span style="color:var(--pa)">PA<b id="m_pa">--/--</b></span>
-      <span style="color:var(--fr)">FR<b id="m_fr">--</b></span><span style="color:var(--t)">Temp.<b id="m_temp">--</b></span><span style="color:var(--gly)">Glycémie<b id="m_gly">--</b></span>
+  <div id="side">
+    <div id="mirror">
+      <p id="mState">Aperçu de l'écran secouristes</p>
+      <div class="mw" style="color:var(--fc)"><canvas id="mEcg"></canvas></div>
+      <div class="mw" style="color:var(--spo)"><canvas id="mPleth"></canvas></div>
+      <div class="mw" style="color:var(--fr)"><canvas id="mResp"></canvas></div>
+      <div class="mn">
+        <span style="color:var(--fc)">FC<b id="m_fc">--</b></span><span style="color:var(--spo)">SpO₂<b id="m_spo">--</b></span><span style="color:var(--pa)">PA<b id="m_pa">--/--</b></span>
+        <span style="color:var(--fr)">FR<b id="m_fr">--</b></span><span style="color:var(--t)">Temp.<b id="m_temp">--</b></span><span style="color:var(--gly)">Glycémie<b id="m_gly">--</b></span>
+      </div>
+    </div>
+    <button id="all">Tout afficher sur le scope</button>
+    <p id="now"></p>
+    <p id="msg" role="status"></p>
+  </div>
+  <div id="main">
+    <nav id="tabs">
+      <button data-t="tScen" class="on">Scénarios</button>
+      <button data-t="tVit">Paramètres vitaux</button>
+      <button data-t="tEvo">Gestes et évolution</button>
+      <button data-t="tLog">Journal</button>
+    </nav>
+    <div class="tab" id="tScen">
+      <div class="grid" id="presets"></div>
+      <button id="newv" class="big">Nouvelle victime (retire les capteurs et vide le journal)</button>
+    </div>
+    <div class="tab hide" id="tVit">
+      <h2>AFFICHER SUR LE SCOPE (sans attendre les secouristes)</h2>
+      <div class="grid" id="shows"></div>
+      <h2>RÉGLAGE DES CONSTANTES</h2>
+      <div class="grid">
+        <label>Rythme cardiaque<select id="f_rhythm"><option value="sinus">Régulier (sinusal)</option><option value="irr">Irrégulier</option><option value="tv">Tachycardie ventriculaire</option><option value="fv">Fibrillation ventriculaire</option><option value="asys">Asystolie</option></select></label>
+        <label>FC /min<input type="number" id="f_fc" min="0" max="250" data-s="5"></label>
+        <label>SpO₂ %<input type="number" id="f_spo" min="0" max="100" data-s="1"></label>
+        <label>FR /min<input type="number" id="f_fr" min="0" max="70" data-s="2"></label>
+        <label>PA systolique<input type="number" id="f_sys" min="0" max="260" data-s="5"></label>
+        <label>PA diastolique<input type="number" id="f_dia" min="0" max="160" data-s="5"></label>
+        <label>Température °C<input type="number" id="f_temp" min="25" max="43" step="0.1" data-s="0.5"></label>
+        <label>Glycémie g/L<input type="number" id="f_gly" min="0" max="6" step="0.01" data-s="0.1"></label>
+        <label>Évolution vers ces valeurs<select id="f_ramp"><option value="0">Immédiate</option><option value="30">En 30 secondes</option><option value="120">En 2 minutes</option><option value="300">En 5 minutes</option></select></label>
+      </div>
+      <button id="send" class="pri big">Envoyer au scope</button>
+    </div>
+    <div class="tab hide" id="tEvo">
+      <h2>GESTES RÉALISÉS PAR L'ÉQUIPE (à valider par le formateur)</h2>
+      <div class="grid" id="gestes"></div>
+    </div>
+    <div class="tab hide" id="tLog">
+      <p id="live" style="color:var(--mut)"></p>
+      <ul id="log"></ul>
+      <button id="copy" class="big">Copier le journal</button>
     </div>
   </div>
-  <p id="now"></p>
-  <p id="live" style="color:var(--mut)"></p>
-  <h2>1. SCÉNARIO (valeurs indicatives, modifiables)</h2>
-  <div class="grid" id="presets"></div>
-  <h2>2. GESTES RÉALISÉS PAR L'ÉQUIPE (à valider par le formateur)</h2>
-  <div class="grid" id="gestes"></div>
-  <h2>3. RÉGLAGE MANUEL DES CONSTANTES</h2>
-  <div class="grid">
-    <label>Rythme cardiaque<select id="f_rhythm"><option value="sinus">Régulier (sinusal)</option><option value="irr">Irrégulier</option><option value="tv">Tachycardie ventriculaire</option><option value="fv">Fibrillation ventriculaire</option><option value="asys">Asystolie</option></select></label>
-    <label>FC /min<input type="number" id="f_fc" min="0" max="250" data-s="5"></label>
-    <label>SpO₂ %<input type="number" id="f_spo" min="0" max="100" data-s="1"></label>
-    <label>FR /min<input type="number" id="f_fr" min="0" max="70" data-s="2"></label>
-    <label>PA systolique<input type="number" id="f_sys" min="0" max="260" data-s="5"></label>
-    <label>PA diastolique<input type="number" id="f_dia" min="0" max="160" data-s="5"></label>
-    <label>Température °C<input type="number" id="f_temp" min="25" max="43" step="0.1" data-s="0.5"></label>
-    <label>Glycémie g/L<input type="number" id="f_gly" min="0" max="6" step="0.01" data-s="0.1"></label>
-    <label>Évolution vers ces valeurs<select id="f_ramp"><option value="0">Immédiate</option><option value="30">En 30 secondes</option><option value="120">En 2 minutes</option><option value="300">En 5 minutes</option></select></label>
-  </div>
-  <button id="send" class="pri big">Envoyer au scope</button>
-  <p id="msg" role="status"></p>
-  <h2>4. JOURNAL POUR LE DÉBRIEFING</h2>
-  <ul id="log"></ul>
-  <button id="copy" class="big">Copier le journal</button>
-  <button id="newv" class="big">Nouvelle victime (retire les capteurs et vide le journal)</button>
 </section>
 
 <script src="peerjs.min.js"></script>
@@ -173,7 +210,8 @@ const cur=()=>{
   return o;
 };
 const arrest=r=>r==='fv'||r==='asys';
-let on={}, meas={}, busy={};
+let on={}, meas={}, busy={}, force={}, done=[], role='';
+const vis=k=>!!(on[k]||force[k]);
 let poste='A', log=[], remote=null, scen='Adulte au repos', cpr=false, isScope=false;
 const hm=()=>new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const scopeView=()=>$('form').classList.contains('hide');
@@ -182,7 +220,7 @@ function note(t){if(stDoc&&!scopeView()&&!isScope)return;log.push({h:hm(),t});lo
 const shown=()=>stDoc?((remote&&remote.resetId===resetId&&remote.log)||[]):log;
 function showLog(){
   $('log').replaceChildren(...[...shown()].reverse().map(e=>{const li=document.createElement('li'),h=document.createElement('time');h.textContent=e.h;li.append(h,String(e.t));return li;}));
-  const L={ecg:'électrodes',spo:'oxymètre',resp:'respiration'},o=(stDoc?remote&&remote.resetId===resetId&&remote.on:on)||{};
+  const L={ecg:'électrodes',spo:'oxymètre',resp:'respiration'},o=seen();
   $('live').textContent='Poste '+poste+' – capteurs en place : '+(Object.keys(L).filter(k=>o[k]).map(k=>L[k]).join(', ')||'aucun');
 }
 
@@ -198,9 +236,10 @@ function apply(d,first){
   target=v; t0=performance.now();
   if(typeof d.scen==='string'&&PRESETS[d.scen]){scen=d.scen;gestures();}
   cpr=!!d.cpr;
+  force={...d.force};done=Array.isArray(d.done)?d.done.slice(0,20):[];
   if(d.resetId!==resetId){resetId=d.resetId;if(!first){reset();log=[];}}
   if(!first&&d.ev)note(String(d.ev)+' – '+truth(v));
-  showLog();
+  showLog();marks();render();
 }
 function reset(){for(const k in busy)clearTimeout(busy[k]);on={};meas={};busy={};for(const b of ['aEcg','aSpo','aResp']){$(b).classList.remove('on');$(b).textContent=LABELS[b];}render();}
 const LABELS={aEcg:'Poser les électrodes',aSpo:"Poser l'oxymètre",aResp:'Afficher la respiration'};
@@ -242,11 +281,12 @@ function render(){
   $('now').textContent='En cours (simulé) : '+R[v.rhythm]+' · FC '+Math.round(v.fc)+' · SpO₂ '+Math.round(v.spo)+' · FR '+Math.round(v.fr)+' · PA '+Math.round(v.sys)+'/'+Math.round(v.dia)+' · '+v.temp.toFixed(1)+' °C · '+v.gly.toFixed(2)+' g/L'+(cpr?' · RCP en cours':'');
   const jit=(x,a)=>x>0?Math.round(x+Math.sin(performance.now()/1700+a)*.8):0;
   const perf=!arrest(v.rhythm)&&v.sys>=50;
-  const fc=on.ecg?(v.rhythm==='fv'?'---':jit(v.rhythm==='asys'?0:v.fc,0)):(on.spo&&perf?jit(v.fc,0):'--');
-  tile('tFc',fc,on.ecg?'ECG':on.spo?'Pouls (oxymètre)':'Aucun capteur',on.ecg&&(arrest(v.rhythm)||v.rhythm==='tv'||v.fc<50||v.fc>120));
-  tile('tSpo',on.spo?(perf?Math.min(100,jit(v.spo,2)):'--'):'--',on.spo?(perf?'':'Pas de signal'):'Capteur non posé',on.spo&&(!perf||v.spo<90));
-  tile('tFr',on.resp?jit(v.fr,4):'--',on.resp?'':'Non affichée',on.resp&&(v.fr<10||v.fr>30));
+  const fc=vis('ecg')?(v.rhythm==='fv'?'---':jit(v.rhythm==='asys'?0:v.fc,0)):(vis('spo')&&perf?jit(v.fc,0):'--');
+  tile('tFc',fc,vis('ecg')?'ECG':vis('spo')?'Pouls (oxymètre)':'Aucun capteur',vis('ecg')&&(arrest(v.rhythm)||v.rhythm==='tv'||v.fc<50||v.fc>120));
+  tile('tSpo',vis('spo')?(perf?Math.min(100,jit(v.spo,2)):'--'):'--',vis('spo')?(perf?'':'Pas de signal'):'Capteur non posé',vis('spo')&&(!perf||v.spo<90));
+  tile('tFr',vis('resp')?jit(v.fr,4):'--',vis('resp')?'':'Non affichée',vis('resp')&&(v.fr<10||v.fr>30));
   for(const [k,id,empty] of [['pa','tPa','--/--'],['temp','tTemp','--'],['gly','tGly','--']]){
+    if(force[k]){tile(id,k==='pa'?(v.sys<40?'--/--':Math.round(v.sys)+'/'+Math.round(v.dia)):v[k].toFixed(k==='gly'?2:1).replace('.',','),'Affiché par le formateur');continue;}
     const m=meas[k];
     tile(id,m&&!m.wait?m.txt:empty,m?(m.wait?(k==='pa'?'Gonflage du brassard…':'Mesure en cours…'):m.note):'Toucher pour mesurer');
   }
@@ -257,9 +297,9 @@ setInterval(render,500);
 let ac=null,sound=false;
 $('bSound').onclick=()=>{sound=!sound;try{ac=ac||new AudioContext();ac.resume();}catch(e){sound=false;}$('bSound').textContent='Son : '+(sound?'activé':'coupé');};
 function beep(){
-  if(!sound||!ac||!(on.ecg||on.spo))return;
+  if(!sound||!ac||!(vis('ecg')||vis('spo')))return;
   const v=cur(),o=ac.createOscillator(),g=ac.createGain();
-  o.frequency.value=on.spo?400+Math.max(0,v.spo-70)*18:880;
+  o.frequency.value=vis('spo')?400+Math.max(0,v.spo-70)*18:880;
   g.gain.setValueAtTime(.12,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.09);
   o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.1);
 }
@@ -281,9 +321,9 @@ function pleth(v){
   return a*(g(p,.22,.09)+.45*g(p,.48,.12));
 }
 const traces=[
-  {c:$('cEcg'),f:ecg,show:()=>on.ecg,base:.62,amp:.5},
-  {c:$('cPleth'),f:pleth,show:()=>on.spo,base:.82,amp:.65},
-  {c:$('cResp'),f:v=>v.fr<1?0:Math.sin(respPh*2*Math.PI),show:()=>on.resp,base:.55,amp:.3},
+  {c:$('cEcg'),f:ecg,show:()=>vis('ecg'),base:.62,amp:.5},
+  {c:$('cPleth'),f:pleth,show:()=>vis('spo'),base:.82,amp:.65},
+  {c:$('cResp'),f:v=>v.fr<1?0:Math.sin(respPh*2*Math.PI),show:()=>vis('resp'),base:.55,amp:.3},
   {c:$('mEcg'),f:ecg,show:()=>seen().ecg,base:.62,amp:.5},
   {c:$('mPleth'),f:pleth,show:()=>seen().spo,base:.85,amp:.7},
   {c:$('mResp'),f:v=>v.fr<1?0:Math.sin(respPh*2*Math.PI),show:()=>seen().resp,base:.5,amp:.35}];
@@ -329,7 +369,7 @@ for(const i of document.querySelectorAll('input[data-s]')){
 const read=()=>{const v={rhythm:$('f_rhythm').value};for(const n of KEYS){const i=$('f_'+n),x=parseFloat(i.value);v[n]=Number.isFinite(x)?Math.min(+i.max,Math.max(+i.min,x)):target[n];}return v;};
 async function send(values,opt){
   if(opt.newVictim)fReset=Date.now();
-  const d={rev:Date.now(),values,ramp:opt.ramp||0,resetId:fReset,scen:opt.scen||scen,cpr:!!opt.cpr,ev:opt.ev||''};
+  const d={rev:Date.now(),values,ramp:opt.ramp||0,resetId:fReset,scen:opt.scen||scen,cpr:!!opt.cpr,ev:opt.ev||'',force:{...(opt.force||(opt.newVictim?{}:force))},done:opt.done||(opt.scen||opt.newVictim?[]:done)};
   apply(d,false);fill(target);
   if(!cmd){$('msg').textContent='Appliqué sur cet appareil uniquement (synchronisation indisponible).';return;}
   $('msg').textContent='Envoi…';
@@ -351,19 +391,22 @@ const EFFECTS={
 const ROSC={rhythm:'sinus',fc:95,spo:90,fr:10,sys:100,dia:60};
 function gesture(name){
   const v={...target};
-  if(name==='Démarrer la RCP'||name==='Arrêter la RCP')return send(v,{ev:'Geste : '+name,cpr:name==='Démarrer la RCP'});
+  const did=[...done.filter(n=>n!==name&&!(name.endsWith('la RCP')&&n.endsWith('la RCP'))),name];
+  const tx=(values,o)=>send(values,{done:did,...o});
+  if(name==='Démarrer la RCP'||name==='Arrêter la RCP')return tx(v,{ev:'Geste : '+name,cpr:name==='Démarrer la RCP'});
   if(name==='Choc DAE : reprise'){
     if(v.rhythm!=='fv'&&v.rhythm!=='tv'){$('msg').textContent='Pas de rythme choquable à cet instant.';return;}
-    return send({...v,...ROSC},{ev:'Geste : choc DAE, reprise d\'activité'});
+    return tx({...v,...ROSC},{ev:'Geste : choc DAE, reprise d\'activité'});
   }
-  if(name==='Choc DAE : sans effet')return send(v,{ev:'Geste : choc DAE sans effet',cpr});
+  if(name==='Choc DAE : sans effet')return tx(v,{ev:'Geste : choc DAE sans effet',cpr});
   const [patch,ramp]=(EFFECTS[scen]||{})[name]||[{},0];
-  send({...v,...patch},{ramp,cpr,ev:'Geste : '+name});
+  tx({...v,...patch},{ramp,cpr,ev:'Geste : '+name});
 }
 function gestures(){
   const list=scen.startsWith('Arrêt')?['Démarrer la RCP','Arrêter la RCP','Choc DAE : reprise','Choc DAE : sans effet',O2]
     :[O2,POS,"Arrêt de l'hémorragie",'Resucrage','Couvrir / isoler','Refroidir'];
-  $('gestes').replaceChildren(...list.map(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>gesture(n);return b;}));
+  $('gestes').replaceChildren(...list.map(n=>{const b=document.createElement('button');b.textContent=n;b.dataset.g=n;b.onclick=()=>gesture(n);return b;}));
+  marks();
 }
 for(const [name,d] of Object.entries(PRESETS)){
   const b=document.createElement('button');b.textContent=name;
@@ -383,8 +426,24 @@ $('bView').onclick=()=>{
   $('bView').textContent=f?'Vue formateur':'Vue scope';
 };
 
+/* boutons sélectionnés, affichage et menus */
+const SHOW={ecg:'Électrodes (ECG, FC)',spo:'Oxymètre (SpO₂)',resp:'Respiration (FR)',pa:'Tension',temp:'Température',gly:'Glycémie'};
+function marks(){
+  for(const b of $('presets').children)b.classList.toggle('on',b.textContent===scen);
+  for(const b of $('gestes').children)b.classList.toggle('on',done.includes(b.dataset.g));
+  const team=seen();
+  for(const b of $('shows').children){const k=b.dataset.k;b.classList.toggle('on',!!force[k]);b.classList.toggle('team',!force[k]&&!!team[k]);}
+  const every=Object.keys(SHOW).every(k=>force[k]);
+  $('all').classList.toggle('on',every);$('all').textContent=every?'✓ Tout est affiché (toucher pour masquer)':'Tout afficher sur le scope';
+}
+function show(next,label){send({...target},{force:next,ramp:0,cpr,ev:label});}
+$('shows').replaceChildren(...Object.entries(SHOW).map(([k,n])=>{const b=document.createElement('button');b.textContent=n;b.dataset.k=k;b.onclick=()=>show({...force,[k]:!force[k]},(force[k]?'Masqué : ':'Affiché : ')+n);return b;}));
+$('all').onclick=()=>{const every=Object.keys(SHOW).every(k=>force[k]);show(every?{}:Object.fromEntries(Object.keys(SHOW).map(k=>[k,true])),every?'Valeurs masquées':'Toutes les valeurs affichées');};
+for(const t of $('tabs').children)t.onclick=()=>{for(const o of $('tabs').children){o.classList.toggle('on',o===t);$(o.dataset.t).classList.toggle('hide',o!==t);}};
+
 /* rôle de la tablette */
 function setRole(r){
+  role=r||'';
   const scopeRole=r==='scope';
   $('role').classList.toggle('hide',!!r);
   $('form').classList.toggle('hide',r!=='remote');
@@ -469,7 +528,8 @@ title.oncontextmenu=e=>e.preventDefault();
 let writing=false,dirty=false;
 const IDS={fc:'tFc',spo:'tSpo',pa:'tPa',fr:'tFr',temp:'tTemp',gly:'tGly'};
 const screen=()=>Object.fromEntries(Object.entries(IDS).map(([k,id])=>[k,$(id).querySelector('strong').textContent]));
-const seen=()=>stDoc?((remote&&remote.resetId===resetId&&remote.on)||{}):on;
+const shownSensors=()=>({ecg:vis('ecg'),spo:vis('spo'),resp:vis('resp')});
+const seen=()=>stDoc?((remote&&remote.resetId===resetId&&remote.on)||{}):shownSensors();
 function mirror(){
   const ok=!stDoc||(remote&&remote.resetId===resetId);
   const sc=stDoc?(ok&&remote.screen)||{}:screen();
@@ -480,12 +540,12 @@ let lastSent='',lastAt=0;
 setInterval(()=>{
   mirror();
   if(!stDoc||!ready||!isScope||!scopeView())return;
-  const k=JSON.stringify([screen(),on,resetId]);
+  const k=JSON.stringify([screen(),shownSensors(),resetId]);
   if(k!==lastSent||performance.now()-lastAt>10000){lastSent=k;lastAt=performance.now();publish();}
 },2000);
 async function publish(){
   if(!stDoc)return;
-  remote={resetId,log:[...log],on:{...on},screen:screen(),at:Date.now()};remoteAt=performance.now();showLog();
+  remote={resetId,log:[...log],on:shownSensors(),screen:screen(),at:Date.now()};remoteAt=performance.now();showLog();
   dirty=true;if(writing)return;writing=true;
   while(dirty&&stDoc){dirty=false;try{await stDoc.set(remote);}catch(e){$('sync').textContent='Journal non synchronisé';}}
   writing=false;
@@ -493,7 +553,7 @@ async function publish(){
 
 function connect(){
   unsub.forEach(u=>u&&u());unsub=[];
-  target={...PRESETS["Adulte au repos"]};from={...target};ramp=0;rev=0;resetId=0;fReset=0;scen='Adulte au repos';cpr=false;isScope=false;log=[];remote=null;
+  target={...PRESETS["Adulte au repos"]};from={...target};ramp=0;rev=0;resetId=0;fReset=0;scen='Adulte au repos';cpr=false;isScope=role==='scope';force={};done=[];log=[];remote=null;
   reset();fill(target);gestures();showLog();
   if(!db){$('sync').textContent='Mode un seul appareil';return;}
   cmd=db.doc('scope/'+poste);stDoc=db.doc('status/'+poste);
