@@ -21,7 +21,7 @@ header{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;b
 header b{margin-right:auto}header button,header select{padding:6px 9px;font-size:14px}header small{color:var(--al);font-weight:700;display:block;font-size:11px}
 </style>
 <header>
-  <b>Scope d'entraînement ASSDCA · v6<small>SIMULATION – pas un dispositif médical</small></b>
+  <b>Scope d'entraînement ASSDCA · v7<small>SIMULATION – pas un dispositif médical</small></b>
   <span id="sync" style="color:var(--mut);font-size:12px">Connexion…</span>
   <select id="poste" aria-label="Poste" style="min-height:48px"><option value="A">Poste A</option><option value="B">Poste B</option><option value="C">Poste C</option><option value="D">Poste D</option></select>
   <b id="chrono" style="margin:0;font-size:22px;font-variant-numeric:tabular-nums">⏱ 00:00</b>
@@ -47,13 +47,13 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 .tile em{font-style:normal;font-size:12px;color:var(--mut)}
 .tile.alarm{animation:blink 1s steps(2) infinite;border-color:var(--al)}
 @keyframes blink{50%{background:#5c1212}}
-#actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+#actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
 #actions button{min-height:72px;font-weight:600;font-size:15px}
 @media (orientation:portrait),(max-width:760px){
  #scope{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) minmax(0,.9fr) auto}
  .nums{grid-template-columns:repeat(3,1fr)}.tile.wide{grid-column:auto}
  .tile strong{font-size:clamp(26px,7vw,56px)}
- #actions{grid-template-columns:repeat(6,1fr)}#actions button{min-height:60px;grid-column:span 2}#actions button:nth-child(n+4){grid-column:span 3}
+ #actions{grid-template-columns:repeat(6,1fr)}#actions button{min-height:60px;grid-column:span 2}
 }
 </style>
 <style>
@@ -69,6 +69,7 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
   <p style="color:var(--mut)">Sur l'écran scope, maintiens le titre 3 secondes pour revenir à ce choix.</p>
 </div>
 <main id="scope">
+  <div id="shockMsg" class="hide" role="alert"></div>
   <div id="vic">
     <span id="vText"></span><span id="vExam"></span>
     <span id="cprBox" class="hide"><i id="beat"></i><b id="cprText"></b></span>
@@ -92,6 +93,7 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
     <button id="aEcg">Réaliser un ECG</button>
     <button id="aTemp">Prendre la température</button>
     <button id="aGly">Prendre une glycémie</button>
+    <button id="aShock">⚡ Choc</button>
   </div>
 </main>
 
@@ -144,6 +146,9 @@ textarea{font:inherit;color:var(--txt);background:var(--pan);border:1px solid va
 #form #shows{grid-template-columns:repeat(2,minmax(0,1fr))}
 #shows [data-i]::before{font-size:clamp(16px,3vh,30px)!important}
 #tabs button::before{font-size:clamp(18px,3.4vh,34px)!important}
+#actions #aShock{background:#c2410c;border-color:#ffb37a;font-size:22px;font-weight:800}
+#shockMsg{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:5;background:#c2410c;border:3px solid #fff;border-radius:16px;padding:22px 34px;font-size:clamp(24px,5vw,44px);font-weight:800;text-align:center;width:max-content;max-width:92vw}
+#shockOut{display:grid;grid-template-columns:1.6fr 2fr 2fr;gap:6px;align-items:center;font-weight:700;font-size:13px}
 @media (max-height:620px){header{padding:3px 8px}.mw{display:none}#now{display:none}#all,.big{min-height:48px}#actions button{min-height:48px}}
 </style>
 <section id="form" class="hide">
@@ -206,6 +211,7 @@ textarea{font:inherit;color:var(--txt);background:var(--pan);border:1px solid va
     </div>
     <div class="tab hide" id="tEvo">
       <div class="grid" id="gestes"></div>
+      <div id="shockOut"><span>Effet du bouton « Choc » du scope :</span><button data-o="0" class="on">Sans effet</button><button data-o="1">Reprise d'activité</button></div>
       <div id="agg"><span>Aggravation automatique sans geste :</span><button data-m="0" class="on">Non</button><button data-m="1">1 min</button><button data-m="2">2 min</button><button data-m="3">3 min</button></div>
     </div>
     <div class="tab hide" id="tLog">
@@ -261,7 +267,8 @@ const EXAM={gcs:'Glasgow',pup:'Pupilles',eva:'Douleur',trc:'Recoloration'};
 let vic={...VIC["Adulte au repos"]}, chrono={start:0,stop:0}, cprAt=0, agg=0, aggN=0, lastAct=0;
 const mmss=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(Math.floor(n%60)).padStart(2,'0');
 const elapsed=()=>chrono.start?Math.max(0,((chrono.stop||Date.now())-chrono.start)/1000):0;
-const vis=k=>!!(on[k]||force[k]);
+const vis=k=>!!(force[k]||(busy[k]&&(k==='ecg'||k==='spo')));
+const trace=k=>vis(k)?true:(meas[k]&&!meas[k].wait?'hold':false);
 let poste='A', log=[], remote=null, scen='Adulte au repos', cpr=false, isScope=false;
 const hm=()=>new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const scopeView=()=>$('form').classList.contains('hide');
@@ -294,12 +301,9 @@ function apply(d,first){
   if(!first&&d.ev)note(String(d.ev)+' – '+truth(v));
   showLog();marks();render();
 }
-function reset(){for(const k in busy)clearTimeout(busy[k]);on={};meas={};busy={};for(const b of ['aEcg','aSpo'])$(b).classList.remove('on');render();}
+function reset(){for(const k in busy)clearTimeout(busy[k]);on={};meas={};busy={};for(const c of document.querySelectorAll('canvas'))c.getContext('2d').clearRect(0,0,c.width,c.height);render();}
 
 /* mesures */
-const place=(k,btn,text)=>{$(btn).onclick=()=>{isScope=true;if(on[k])return;on[k]=true;$(btn).classList.add('on');render();note(text);};};
-place('ecg','aEcg','ECG réalisé');
-place('spo','aSpo','Saturation prise');
 function measure(k,seconds){
   if(busy[k])return;
   isScope=true;
@@ -311,16 +315,22 @@ function measure(k,seconds){
     if(k==='pa')txt=(v.sys<40)?null:Math.round(v.sys)+'/'+Math.round(v.dia);
     if(k==='temp')txt=v.temp.toFixed(1).replace('.',',');
     if(k==='gly')txt=v.gly.toFixed(2).replace('.',',');
-    meas[k]=txt===null?{txt:'--/--',note:'Mesure impossible – '+h}:{txt,note:'Mesuré à '+h};
-    render();
-    note({pa:'Tension',temp:'Température',gly:'Glycémie'}[k]+' : '+(txt===null?'mesure impossible':txt));
+    const perf=!arrest(v.rhythm)&&v.sys>=50;
+    if(k==='ecg')txt=v.rhythm==='fv'?'---':String(Math.round(v.rhythm==='asys'?0:v.fc));
+    if(k==='spo')txt=perf?String(Math.round(v.spo)):null;
+    meas[k]=txt===null?{txt:k==='pa'?'--/--':'--',note:'Mesure impossible – '+h}:{txt,note:'Mesuré à '+h};
+    if(k==='spo'&&perf)meas[k].pulse=String(Math.round(v.fc));
+    render();sndDone();
+    note({pa:'Tension',temp:'Température',gly:'Glycémie',ecg:'ECG (FC)',spo:'Saturation'}[k]+' : '+(txt===null?'mesure impossible':txt));
   },seconds*1000);
+  if(k==='pa')sndCuff(seconds);else sndStart();
   render();
 }
 $('aPa').onclick=$('tPa').onclick=()=>measure('pa',20);
 $('aTemp').onclick=$('tTemp').onclick=()=>measure('temp',5);
 $('aGly').onclick=$('tGly').onclick=()=>measure('gly',6);
-$('tFc').onclick=()=>$('aEcg').click(); $('tSpo').onclick=()=>$('aSpo').click();
+$('aSpo').onclick=$('tSpo').onclick=()=>measure('spo',6);
+$('aEcg').onclick=$('tFc').onclick=()=>measure('ecg',8);
 
 function tile(id,val,note,alarm){
   const e=$(id);e.querySelector('strong').textContent=val;e.querySelector('em').textContent=note||'';
@@ -332,9 +342,15 @@ function render(){
   $('now').textContent='En cours (simulé) : '+R[v.rhythm]+' · FC '+Math.round(v.fc)+' · SpO₂ '+Math.round(v.spo)+' · FR '+Math.round(v.fr)+' · PA '+Math.round(v.sys)+'/'+Math.round(v.dia)+' · '+v.temp.toFixed(1)+' °C · '+v.gly.toFixed(2)+' g/L'+(cpr?' · RCP en cours':'');
   const jit=(x,a)=>x>0?Math.round(x+Math.sin(performance.now()/1700+a)*.8):0;
   const perf=!arrest(v.rhythm)&&v.sys>=50;
-  const fc=vis('ecg')?(v.rhythm==='fv'?'---':jit(v.rhythm==='asys'?0:v.fc,0)):(vis('spo')&&perf?jit(v.fc,0):'--');
-  tile('tFc',fc,vis('ecg')?'ECG':vis('spo')?'Pouls (oxymètre)':'Aucun capteur',vis('ecg')&&(arrest(v.rhythm)||v.rhythm==='tv'||v.fc<50||v.fc>120));
-  tile('tSpo',vis('spo')?(perf?Math.min(100,jit(v.spo,2)):'--'):'--',vis('spo')?(perf?'':'Pas de signal'):'Capteur non posé',vis('spo')&&(!perf||v.spo<90));
+  const mE=meas.ecg, mS=meas.spo;
+  if(force.ecg){const fc=v.rhythm==='fv'?'---':jit(v.rhythm==='asys'?0:v.fc,0);
+    tile('tFc',fc,'ECG – affiché par le formateur',arrest(v.rhythm)||v.rhythm==='tv'||v.fc<50||v.fc>120);}
+  else if(force.spo)tile('tFc',perf?jit(v.fc,0):'--','Pouls (oxymètre)');
+  else if(mE)tile('tFc',mE.wait?'--':mE.txt,mE.wait?'Enregistrement ECG…':mE.note);
+  else if(mS&&mS.pulse)tile('tFc',mS.pulse,'Pouls (oxymètre)');
+  else tile('tFc','--','Toucher pour mesurer');
+  if(force.spo)tile('tSpo',perf?Math.min(100,jit(v.spo,2)):'--',perf?'Affiché par le formateur':'Pas de signal',!perf||v.spo<90);
+  else tile('tSpo',mS&&!mS.wait?mS.txt:'--',mS?(mS.wait?'Mesure en cours…':mS.note):'Toucher pour mesurer');
   tile('tFr',vis('resp')?jit(v.fr,4):'--',vis('resp')?'':'Non affichée',vis('resp')&&(v.fr<10||v.fr>30));
   for(const [k,id,empty] of [['pa','tPa','--/--'],['temp','tTemp','--'],['gly','tGly','--']]){
     if(force[k]){tile(id,k==='pa'?(v.sys<40?'--/--':Math.round(v.sys)+'/'+Math.round(v.dia)):v[k].toFixed(k==='gly'?2:1).replace('.',','),'Affiché par le formateur');continue;}
@@ -346,13 +362,85 @@ setInterval(render,500);
 
 /* courbes */
 let ac=null,sound=false;
-$('bSound').onclick=()=>{sound=!sound;try{ac=ac||new AudioContext();ac.resume();}catch(e){sound=false;}$('bSound').textContent='Son : '+(sound?'activé':'coupé');};
+/* petite synthèse sonore */
+let master=null,level=0;
+const LEVELS=[['coupé',0],['normal',.5],['fort',1]];
+function setSound(i){
+  level=i;sound=i>0;
+  if(sound){try{
+    if(!ac){ac=new AudioContext();const comp=ac.createDynamicsCompressor();master=ac.createGain();master.connect(comp).connect(ac.destination);}
+    ac.resume();master.gain.value=LEVELS[i][1];
+  }catch(e){sound=false;level=0;}}
+  $('bSound').textContent='Son : '+LEVELS[level][0];
+}
+$('bSound').onclick=()=>setSound((level+1)%3);
+function tone(freq,dur,o={}){
+  if(!sound||!ac)return;
+  const t=ac.currentTime+(o.at||0),os=ac.createOscillator(),g=ac.createGain();
+  os.type=o.type||'sine';os.frequency.setValueAtTime(freq,t);
+  if(o.to)os.frequency.exponentialRampToValueAtTime(o.to,t+dur);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(o.vol||.3,t+.008);
+  g.gain.setValueAtTime(o.vol||.3,t+dur*.6);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  os.connect(g).connect(master);os.start(t);os.stop(t+dur+.02);
+}
+function noise(dur,freq,vol,at=0){
+  if(!sound||!ac)return;
+  const n=Math.ceil(ac.sampleRate*dur),buf=ac.createBuffer(1,n,ac.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
+  const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime+at;
+  src.buffer=buf;f.type='bandpass';f.frequency.value=freq;f.Q.value=1.2;
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  src.connect(f).connect(g).connect(master);src.start(t);
+}
+/* bip cardiaque : plus grave quand la saturation baisse */
 function beep(){
-  if(!sound||!ac||!(vis('ecg')||vis('spo')))return;
-  const v=cur(),o=ac.createOscillator(),g=ac.createGain();
-  o.frequency.value=vis('spo')?400+Math.max(0,v.spo-70)*18:880;
-  g.gain.setValueAtTime(.12,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.09);
-  o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.1);
+  if(!(vis('ecg')||vis('spo')))return;
+  const f=vis('spo')?520+Math.max(-20,cur().spo-90)*16:880;
+  tone(f,.11,{vol:.28});tone(f*2,.08,{vol:.07});
+}
+const sndStart=()=>tone(1200,.09,{vol:.2});
+const sndDone=()=>{tone(988,.14,{vol:.25});tone(1319,.22,{at:.15,vol:.25});};
+/* brassard : moteur de pompe puis dégonflage */
+function sndCuff(sec){
+  const pump=sec*.45;
+  for(let t=0;t<pump;t+=.11){noise(.09,220+t*25,.5,t);tone(95+t*6,.09,{at:t,type:'sawtooth',vol:.05});}
+  noise(sec*.45,2600,.16,pump+.3);
+}
+/* alarmes sur les valeurs affichées en continu */
+setInterval(()=>{
+  if(role==='remote')return;
+  const v=cur(),live=vis('ecg')||vis('spo');
+  if(!live||cpr)return;
+  const critical=arrest(v.rhythm)||v.rhythm==='tv';
+  const warning=(vis('spo')&&v.spo<90)||v.fc<50||v.fc>130;
+  if(critical)for(let i=0;i<5;i++)tone(988,.13,{at:i*.18+(i>2?.15:0),type:'triangle',vol:.45});
+  else if(warning)[659,523].forEach((f,i)=>tone(f,.25,{at:i*.3,type:'triangle',vol:.3}));
+},3000);
+
+/* choc */
+let shocking=false,shockAt=0,shockSeen=0,shockOutcome=0;
+const banner=t=>{$('shockMsg').textContent=t;$('shockMsg').classList.toggle('hide',!t);};
+$('aShock').onclick=()=>{
+  if(shocking)return;
+  shocking=true;isScope=true;
+  const r=cur().rhythm;
+  if(r!=='fv'&&r!=='tv'){
+    banner('Choc non indiqué');tone(330,.25,{type:'square',vol:.2});tone(262,.4,{at:.3,type:'square',vol:.2});
+    note('Bouton Choc : choc non indiqué');setTimeout(()=>{banner('');shocking=false;},2500);return;
+  }
+  banner('Charge en cours…');tone(400,3,{to:2200,type:'sawtooth',vol:.12});
+  setTimeout(()=>{banner('⚠️ Écartez-vous !');for(let i=0;i<4;i++)tone(1760,.12,{at:i*.2,type:'square',vol:.2});},3000);
+  setTimeout(()=>{
+    banner('⚡ Choc délivré');noise(.25,160,1.4);tone(140,.45,{to:40,vol:.8});
+    shockAt=Date.now();note('Choc délivré');publish();
+    if(!stDoc)applyShock();
+    setTimeout(()=>{banner('');shocking=false;},2000);
+  },4200);
+};
+for(const b of $('shockOut').querySelectorAll('button'))b.onclick=()=>{shockOutcome=+b.dataset.o;for(const o of $('shockOut').querySelectorAll('button'))o.classList.toggle('on',o===b);};
+function applyShock(){
+  gesture(shockOutcome?'Choc DAE : reprise':'Choc DAE : sans effet');
+  shockOutcome=0;$('shockOut').querySelector('[data-o="0"]').click();
 }
 const g=(x,m,s)=>Math.exp(-((x-m)**2)/(2*s*s));
 let beatT=0,beatDur=.8,respPh=0,clock=0;
@@ -372,8 +460,8 @@ function pleth(v){
   return a*(g(p,.22,.09)+.45*g(p,.48,.12));
 }
 const traces=[
-  {c:$('cEcg'),f:ecg,show:()=>vis('ecg'),base:.62,amp:.5},
-  {c:$('cPleth'),f:pleth,show:()=>vis('spo'),base:.82,amp:.65},
+  {c:$('cEcg'),f:ecg,show:()=>trace('ecg'),base:.62,amp:.5},
+  {c:$('cPleth'),f:pleth,show:()=>trace('spo'),base:.82,amp:.65},
   {c:$('cResp'),f:v=>v.fr<1?0:Math.sin(respPh*2*Math.PI),show:()=>vis('resp'),base:.55,amp:.3},
   {c:$('mEcg'),f:ecg,show:()=>seen().ecg,base:.62,amp:.5},
   {c:$('mPleth'),f:pleth,show:()=>seen().spo,base:.85,amp:.7},
@@ -397,8 +485,10 @@ function frame(now){
     const nx=(x+h/SEC)%1;
     for(const t of traces){
       const c=t.c,k=c.getContext('2d'),px=nx*c.width;
+      const state=t.show();
+      if(state==='hold'){t.prev=null;continue;}
       k.clearRect(px,0,c.width*.025,c.height);
-      if(!t.show()){t.prev=null;continue;}
+      if(!state){t.prev=null;continue;}
       const y=c.height*(t.base-t.f(v)*t.amp);
       if(t.prev&&px>t.prev[0]){k.strokeStyle=getComputedStyle(c.parentNode).color;k.lineWidth=2*(devicePixelRatio||1);k.beginPath();k.moveTo(...t.prev);k.lineTo(px,y);k.stroke();}
       t.prev=[px,y];
@@ -537,9 +627,7 @@ setInterval(()=>{
 },250);
 setInterval(()=>{
   if(!cpr||role!=='scope'||!sound||!ac)return;
-  const o=ac.createOscillator(),n=ac.createGain();o.type='square';o.frequency.value=1500;
-  n.gain.setValueAtTime(.08,ac.currentTime);n.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.04);
-  o.connect(n).connect(ac.destination);o.start();o.stop(ac.currentTime+.05);
+  noise(.035,1900,1.1);tone(1100,.05,{type:'triangle',vol:.3});
 },545);
 
 /* rôle de la tablette */
@@ -611,7 +699,7 @@ function scopeCode(){
   if(!/^[A-Z2-9]{6}$/.test(c)){c=[...crypto.getRandomValues(new Uint8Array(6))].map(n=>ABC[n%ABC.length]).join('');try{localStorage.setItem('code',c);}catch(e){}}
   return c;
 }
-$('rScope').onclick=()=>{setRole('scope');if(link)link.start(true,scopeCode().toUpperCase());};
+$('rScope').onclick=()=>{if(!level)setSound(1);setRole('scope');if(link)link.start(true,scopeCode().toUpperCase());};
 $('rRemote').onclick=()=>{
   if(link){
     const c=$('code').value.trim().toUpperCase();
@@ -629,7 +717,7 @@ title.oncontextmenu=e=>e.preventDefault();
 let writing=false,dirty=false;
 const IDS={fc:'tFc',spo:'tSpo',pa:'tPa',fr:'tFr',temp:'tTemp',gly:'tGly'};
 const screen=()=>Object.fromEntries(Object.entries(IDS).map(([k,id])=>[k,$(id).querySelector('strong').textContent]));
-const shownSensors=()=>({ecg:vis('ecg'),spo:vis('spo'),resp:vis('resp')});
+const shownSensors=()=>({ecg:trace('ecg'),spo:trace('spo'),resp:vis('resp')});
 const seen=()=>stDoc?((remote&&remote.resetId===resetId&&remote.on)||{}):shownSensors();
 function mirror(){
   const ok=!stDoc||(remote&&remote.resetId===resetId);
@@ -646,7 +734,7 @@ setInterval(()=>{
 },2000);
 async function publish(){
   if(!stDoc)return;
-  remote={resetId,log:[...log],on:shownSensors(),screen:screen(),at:Date.now()};remoteAt=performance.now();showLog();
+  remote={resetId,log:[...log],on:shownSensors(),screen:screen(),shockAt,at:Date.now()};remoteAt=performance.now();showLog();
   dirty=true;if(writing)return;writing=true;
   while(dirty&&stDoc){dirty=false;try{await stDoc.set(remote);}catch(e){$('sync').textContent='Journal non synchronisé';}}
   writing=false;
@@ -674,6 +762,7 @@ function connect(){
     if(d&&Array.isArray(d.log)){
       remote={resetId:d.resetId,log:[...d.log],on:{...d.on},screen:{...d.screen}};
       if(restored||Math.abs(Date.now()-d.at)<30000)remoteAt=performance.now();
+      if(d.shockAt>shockSeen){shockSeen=d.shockAt;if(role==='remote'&&Math.abs(Date.now()-d.shockAt)<15000)applyShock();}
       if(!restored&&!log.length&&d.resetId===resetId)log=[...d.log];
     }
     restored=true;ready=true;showLog();mirror();
