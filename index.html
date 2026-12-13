@@ -21,9 +21,10 @@ header{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;b
 header b{margin-right:auto}header button,header select{padding:6px 9px;font-size:14px}header small{color:var(--al);font-weight:700;display:block;font-size:11px}
 </style>
 <header>
-  <b>Scope d'entraînement ASSDCA · v5<small>SIMULATION – pas un dispositif médical</small></b>
+  <b>Scope d'entraînement ASSDCA · v6<small>SIMULATION – pas un dispositif médical</small></b>
   <span id="sync" style="color:var(--mut);font-size:12px">Connexion…</span>
   <select id="poste" aria-label="Poste" style="min-height:48px"><option value="A">Poste A</option><option value="B">Poste B</option><option value="C">Poste C</option><option value="D">Poste D</option></select>
+  <b id="chrono" style="margin:0;font-size:22px;font-variant-numeric:tabular-nums">⏱ 00:00</b>
   <b id="link" style="margin:0;font-size:15px"></b>
   <button id="bFull">Plein écran</button>
   <button id="bSound">Son : coupé</button>
@@ -33,7 +34,7 @@ header b{margin-right:auto}header button,header select{padding:6px 9px;font-size
 <style>
 html,body{height:100%}
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
-#scope{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;grid-template-rows:minmax(0,1fr) auto;gap:8px;padding:8px}
+#scope{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;padding:8px}
 .waves{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0}
 .wave{background:var(--pan);border-radius:10px;position:relative;flex:1;min-height:0}
 .wave canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -49,7 +50,7 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 #actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 #actions button{min-height:72px;font-weight:600;font-size:15px}
 @media (orientation:portrait),(max-width:760px){
- #scope{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,.9fr) auto}
+ #scope{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) minmax(0,.9fr) auto}
  .nums{grid-template-columns:repeat(3,1fr)}.tile.wide{grid-column:auto}
  .tile strong{font-size:clamp(26px,7vw,56px)}
  #actions{grid-template-columns:repeat(6,1fr)}#actions button{min-height:60px;grid-column:span 2}#actions button:nth-child(n+4){grid-column:span 3}
@@ -68,6 +69,10 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
   <p style="color:var(--mut)">Sur l'écran scope, maintiens le titre 3 secondes pour revenir à ce choix.</p>
 </div>
 <main id="scope">
+  <div id="vic">
+    <span id="vText"></span><span id="vExam"></span>
+    <span id="cprBox" class="hide"><i id="beat"></i><b id="cprText"></b></span>
+  </div>
   <div class="waves">
     <div class="wave" style="color:var(--fc)"><span>ECG</span><canvas id="cEcg"></canvas></div>
     <div class="wave" style="color:var(--spo)"><span>SpO₂ (pléthysmographie)</span><canvas id="cPleth"></canvas></div>
@@ -126,6 +131,19 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
  #tabs{flex-direction:row}#tabs button{min-height:64px}
  #mirror{display:grid;grid-template-columns:1fr 1.3fr;column-gap:8px}#mState{grid-column:1/-1}.mw{grid-column:1;height:28px}.mn{grid-column:2;grid-row:2/span 3}
 }
+#vic{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--pan);border-radius:10px;padding:6px 10px;font-size:16px;min-width:0}
+#vExam{display:flex;flex-wrap:wrap;gap:6px}#vExam b{border:1px solid var(--line);border-radius:8px;padding:2px 8px}
+#cprBox{margin-left:auto;display:flex;gap:8px;align-items:center;font-size:20px;color:var(--al)}
+#beat{width:26px;height:26px;border-radius:50%;background:var(--al);animation:beat .545s infinite}
+@keyframes beat{0%{transform:scale(1.25)}60%,100%{transform:scale(.6)}}
+textarea{font:inherit;color:var(--txt);background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:6px;resize:none}
+.grid textarea,.grid input{flex:1;min-height:0;width:100%;min-width:0;text-align:center;font-size:16px}
+.grid .wide{grid-column:span 2}
+#agg{display:grid;grid-template-columns:1.6fr repeat(4,1fr);gap:6px;align-items:center;font-weight:700;font-size:13px}
+#chronoCtl{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:none}
+#form #shows{grid-template-columns:repeat(2,minmax(0,1fr))}
+#shows [data-i]::before{font-size:clamp(16px,3vh,30px)!important}
+#tabs button::before{font-size:clamp(18px,3.4vh,34px)!important}
 @media (max-height:620px){header{padding:3px 8px}.mw{display:none}#now{display:none}#all,.big{min-height:48px}#actions button{min-height:48px}}
 </style>
 <section id="form" class="hide">
@@ -140,6 +158,7 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
         <span style="color:var(--fr)">FR<b id="m_fr">--</b></span><span style="color:var(--t)">Temp.<b id="m_temp">--</b></span><span style="color:var(--gly)">Glycémie<b id="m_gly">--</b></span>
       </div>
     </div>
+    <div id="chronoCtl"><button id="cGo">⏱ Démarrer</button><button id="cStop">Arrêter</button></div>
     <button id="all">Tout afficher sur le scope</button>
     <p id="now"></p>
     <p id="msg" role="status"></p>
@@ -147,6 +166,7 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
   <div id="main">
     <nav id="tabs">
       <button data-t="tScen" data-i="🚑" class="on">Scénarios</button>
+      <button data-t="tVic" data-i="🧍">Victime</button>
       <button data-t="tVit" data-i="🎛️">Constantes</button>
       <button data-t="tShow" data-i="🖥️">Affichage</button>
       <button data-t="tEvo" data-i="✋">Gestes</button>
@@ -155,6 +175,18 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
     <div class="tab" id="tScen">
       <div class="grid" id="presets"></div>
       <button id="newv" class="big">Nouvelle victime (retire les capteurs et vide le journal)</button>
+    </div>
+    <div class="tab hide" id="tVic">
+      <div class="grid">
+        <label>Âge<input id="v_age" maxlength="20"></label>
+        <label>Sexe<select id="v_sexe"><option>Homme</option><option>Femme</option></select></label>
+        <label>Douleur (0 à 10)<input id="v_eva" type="number" min="0" max="10"></label>
+        <label class="wide">Circonstances<textarea id="v_circ" maxlength="160"></textarea></label>
+        <label>Plainte<textarea id="v_plainte" maxlength="120"></textarea></label>
+        <label>Glasgow (3 à 15)<input id="v_gcs" type="number" min="3" max="15"></label>
+        <label>Pupilles<select id="v_pup"><option>Symétriques, réactives</option><option>Asymétriques</option><option>Myosis bilatéral</option><option>Mydriase bilatérale</option></select></label>
+        <label>Recoloration cutanée<select id="v_trc"><option>Moins de 3 s</option><option>Plus de 3 s</option><option>Non mesurable</option></select></label>
+      </div>
     </div>
     <div class="tab hide" id="tVit">
       <div class="grid">
@@ -174,6 +206,7 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
     </div>
     <div class="tab hide" id="tEvo">
       <div class="grid" id="gestes"></div>
+      <div id="agg"><span>Aggravation automatique sans geste :</span><button data-m="0" class="on">Non</button><button data-m="1">1 min</button><button data-m="2">2 min</button><button data-m="3">3 min</button></div>
     </div>
     <div class="tab hide" id="tLog">
       <p id="live" style="color:var(--mut)"></p>
@@ -209,12 +242,31 @@ const cur=()=>{
 };
 const arrest=r=>r==='fv'||r==='asys';
 let on={}, meas={}, busy={}, force={}, done=[], role='';
+const V=(sexe,age,circ,plainte,gcs,pup,eva,trc)=>({sexe,age,circ,plainte,gcs,pup,eva,trc});
+const PUP='Symétriques, réactives', T3='Moins de 3 s', T4='Plus de 3 s';
+const VIC={
+ "Adulte au repos":V('Homme','35 ans','Aucune situation en cours','Aucune',15,PUP,0,T3),
+ "Détresse respiratoire":V('Femme','62 ans','À domicile, gêne apparue depuis 30 minutes','« Je n\'arrive plus à respirer »',15,PUP,3,T3),
+ "Détresse circulatoire":V('Homme','34 ans','Chute d\'une échelle, plaie de la cuisse qui saigne','Soif, sensation de froid',14,PUP,7,T4),
+ "Malaise hypoglycémique":V('Homme','48 ans','Diabétique, repas sauté, propos confus','Sueurs, tremblements',13,PUP,0,T3),
+ "Suspicion d'AVC":V('Femme','74 ans','Au repas, bouche déviée et bras droit faible','Difficulté à parler',13,PUP,2,T3),
+ "Douleur thoracique":V('Homme','58 ans','Douleur apparue à l\'effort','Douleur serrant la poitrine et le bras gauche',15,PUP,8,T3),
+ "Coup de chaleur":V('Homme','27 ans','Course à pied en plein soleil','Maux de tête, confusion',12,PUP,4,T3),
+ "Hypothermie":V('Femme','81 ans','Retrouvée au sol dans un logement non chauffé','Somnolence',12,PUP,3,T4),
+ "Arrêt cardiaque (FV)":V('Homme','55 ans','Effondrement devant témoin','Ne répond pas, ne respire pas',3,'Mydriase bilatérale',0,'Non mesurable'),
+ "Arrêt cardiaque (asystolie)":V('Femme','79 ans','Retrouvée inanimée par un proche','Ne répond pas, ne respire pas',3,'Mydriase bilatérale',0,'Non mesurable')};
+/* aggravations indicatives : écarts ajoutés aux constantes */
+const WORSE={"Détresse respiratoire":{spo:-6,fr:6,fc:10},"Détresse circulatoire":{sys:-15,dia:-10,fc:15,spo:-2},"Malaise hypoglycémique":{gly:-0.1,fc:10},"Suspicion d'AVC":{sys:10,dia:5},"Douleur thoracique":{fc:15,spo:-3,sys:-20},"Coup de chaleur":{temp:0.4,fc:10,sys:-10},"Hypothermie":{temp:-0.7,fc:-6,fr:-2}};
+const EXAM={gcs:'Glasgow',pup:'Pupilles',eva:'Douleur',trc:'Recoloration'};
+let vic={...VIC["Adulte au repos"]}, chrono={start:0,stop:0}, cprAt=0, agg=0, aggN=0, lastAct=0;
+const mmss=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(Math.floor(n%60)).padStart(2,'0');
+const elapsed=()=>chrono.start?Math.max(0,((chrono.stop||Date.now())-chrono.start)/1000):0;
 const vis=k=>!!(on[k]||force[k]);
 let poste='A', log=[], remote=null, scen='Adulte au repos', cpr=false, isScope=false;
 const hm=()=>new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const scopeView=()=>$('form').classList.contains('hide');
 const truth=v=>'état simulé : FC '+Math.round(v.fc)+', SpO₂ '+Math.round(v.spo)+', FR '+Math.round(v.fr)+', PA '+Math.round(v.sys)+'/'+Math.round(v.dia);
-function note(t){if(stDoc&&!scopeView()&&!isScope)return;log.push({h:hm(),t});log=log.slice(-80);showLog();publish();}
+function note(t){if(stDoc&&!scopeView()&&!isScope)return;log.push({h:hm(),t:(chrono.start?'+'+mmss(elapsed())+' · ':'')+t});log=log.slice(-80);showLog();publish();}
 const shown=()=>stDoc?((remote&&remote.resetId===resetId&&remote.log)||[]):log;
 function showLog(){
   $('log').replaceChildren(...[...shown()].reverse().map(e=>{const li=document.createElement('li'),h=document.createElement('time');h.textContent=e.h;li.append(h,String(e.t));return li;}));
@@ -234,6 +286,9 @@ function apply(d,first){
   target=v; t0=performance.now();
   if(typeof d.scen==='string'&&PRESETS[d.scen]){scen=d.scen;gestures();}
   cpr=!!d.cpr;
+  if(d.vic&&typeof d.vic==='object'){vic={...VIC["Adulte au repos"],...d.vic};fillVic();}
+  chrono={start:Number(d.chrono&&d.chrono.start)||0,stop:Number(d.chrono&&d.chrono.stop)||0};
+  cprAt=Number(d.cprAt)||0;
   force={...d.force};done=Array.isArray(d.done)?d.done.slice(0,20):[];
   if(d.resetId!==resetId){resetId=d.resetId;if(!first){reset();log=[];}}
   if(!first&&d.ev)note(String(d.ev)+' – '+truth(v));
@@ -357,7 +412,7 @@ requestAnimationFrame(frame);
 /* formateur */
 const ICON={"Adulte au repos":'🙂',"Détresse respiratoire":'🫁',"Détresse circulatoire":'🩸',"Malaise hypoglycémique":'🍬',"Suspicion d'AVC":'🧠',"Douleur thoracique":'💔',"Coup de chaleur":'☀️',"Hypothermie":'❄️',"Arrêt cardiaque (FV)":'⚡',"Arrêt cardiaque (asystolie)":'➖',
  'Oxygène':'💨','Position adaptée':'🛏️',"Arrêt de l'hémorragie":'🩹','Resucrage':'🍬','Couvrir / isoler':'🧣','Refroidir':'🧊','Démarrer la RCP':'🫀','Arrêter la RCP':'⏹️','Choc DAE : reprise':'⚡','Choc DAE : sans effet':'✖️',
- ecg:'📈',spo:'☝️',resp:'🫁',pa:'💪',temp:'🌡️',gly:'🩸'};
+ gcs:'🧠',pup:'👁️',eva:'😣',trc:'✋',ecg:'📈',spo:'☝️',resp:'🫁',pa:'💪',temp:'🌡️',gly:'🩸'};
 let cmd=null,stDoc=null,unsub=[],fReset=0,db=null,ready=false,remoteAt=-1e9;
 const fill=d=>{for(const n of [...KEYS,'rhythm'])$('f_'+n).value=+d[n]===d[n]?Math.round(d[n]*100)/100:d[n];};
 for(const i of document.querySelectorAll('input[data-s]')){
@@ -370,7 +425,10 @@ for(const i of document.querySelectorAll('input[data-s]')){
 const read=()=>{const v={rhythm:$('f_rhythm').value};for(const n of KEYS){const i=$('f_'+n),x=parseFloat(i.value);v[n]=Number.isFinite(x)?Math.min(+i.max,Math.max(+i.min,x)):target[n];}return v;};
 async function send(values,opt){
   if(opt.newVictim)fReset=Date.now();
-  const d={rev:Date.now(),values,ramp:opt.ramp||0,resetId:fReset,scen:opt.scen||scen,cpr:!!opt.cpr,ev:opt.ev||'',force:{...(opt.force||(opt.newVictim?{}:force))},done:opt.done||(opt.scen||opt.newVictim?[]:done)};
+  const d={rev:Date.now(),values,ramp:opt.ramp||0,resetId:fReset,scen:opt.scen||scen,cpr:!!opt.cpr,ev:opt.ev||'',force:Object.fromEntries(Object.entries(opt.force||(opt.newVictim?{}:force)).filter(([k])=>!(opt.scen&&EXAM[k]))),
+    vic:{...(opt.vic||(opt.scen?VIC[opt.scen]:vic))},
+    chrono:{...(opt.chrono||(opt.newVictim?{start:0,stop:0}:opt.scen?{start:opt.scen==='Adulte au repos'?0:Date.now(),stop:0}:chrono))},
+    cprAt:opt.cpr?(cpr&&cprAt?cprAt:Date.now()):0,done:opt.done||(opt.scen||opt.newVictim?[]:done)};
   apply(d,false);fill(target);
   if(!cmd){$('msg').textContent='Appliqué sur cet appareil uniquement (synchronisation indisponible).';return;}
   $('msg').textContent='Envoi…';
@@ -392,6 +450,7 @@ const EFFECTS={
 const ROSC={rhythm:'sinus',fc:95,spo:90,fr:10,sys:100,dia:60};
 function gesture(name){
   flush();
+  lastAct=Date.now();
   const v={...target};
   const did=[...done.filter(n=>n!==name&&!(name.endsWith('la RCP')&&n.endsWith('la RCP'))),name];
   const tx=(values,o)=>send(values,{done:did,...o});
@@ -412,7 +471,7 @@ function gestures(){
 }
 for(const [name,d] of Object.entries(PRESETS)){
   const b=document.createElement('button');b.textContent=name;b.dataset.i=ICON[name]||'';
-  b.onclick=()=>{clearTimeout(pending);pending=0;fill(d);send(d,{scen:name,ev:'Scénario : '+name,ramp:0});};
+  b.onclick=()=>{clearTimeout(pending);pending=0;aggN=0;lastAct=Date.now();fill(d);send(d,{scen:name,ev:'Scénario : '+name,ramp:0});};
   $('presets').append(b);
 }
 /* envoi automatique : une courte pause regroupe les appuis successifs */
@@ -433,7 +492,7 @@ $('bView').onclick=()=>{
 };
 
 /* boutons sélectionnés, affichage et menus */
-const SHOW={ecg:'Électrodes (ECG, FC)',spo:'Oxymètre (SpO₂)',resp:'Respiration (FR)',pa:'Tension',temp:'Température',gly:'Glycémie'};
+const SHOW={ecg:'Électrodes (ECG, FC)',spo:'Oxymètre (SpO₂)',resp:'Respiration (FR)',pa:'Tension',temp:'Température',gly:'Glycémie',gcs:'Glasgow',pup:'Pupilles',eva:'Douleur',trc:'Recoloration'};
 function marks(){
   for(const b of $('presets').children)b.classList.toggle('on',b.textContent===scen);
   for(const b of $('gestes').children)b.classList.toggle('on',done.includes(b.dataset.g));
@@ -446,6 +505,42 @@ function show(next,label){flush();send({...target},{force:next,ramp:0,cpr,ev:lab
 $('shows').replaceChildren(...Object.entries(SHOW).map(([k,n])=>{const b=document.createElement('button');b.textContent=n;b.dataset.k=k;b.dataset.i=ICON[k];b.onclick=()=>show({...force,[k]:!force[k]},(force[k]?'Masqué : ':'Affiché : ')+n);return b;}));
 $('all').onclick=()=>{const every=Object.keys(SHOW).every(k=>force[k]);show(every?{}:Object.fromEntries(Object.keys(SHOW).map(k=>[k,true])),every?'Valeurs masquées':'Toutes les valeurs affichées');};
 for(const t of $('tabs').children)t.onclick=()=>{for(const o of $('tabs').children){o.classList.toggle('on',o===t);$(o.dataset.t).classList.toggle('hide',o!==t);}};
+
+/* fiche victime, chronomètre, aggravation, RCP */
+const VK=['age','sexe','circ','plainte','gcs','pup','eva','trc'];
+function fillVic(){for(const k of VK){const e=$('v_'+k);if(e&&document.activeElement!==e)e.value=vic[k];}}
+let vPending=0;
+for(const k of VK)$('v_'+k).addEventListener('change',()=>{
+  clearTimeout(vPending);vPending=setTimeout(()=>{flush();send({...target},{vic:Object.fromEntries(VK.map(n=>[n,$('v_'+n).value])),cpr,ev:'Fiche victime modifiée'});},400);
+});
+$('cGo').onclick=()=>{flush();send({...target},{chrono:{start:chrono.stop?Date.now()-elapsed()*1000:Date.now(),stop:0},cpr,ev:'Chronomètre lancé'});lastAct=Date.now();};
+$('cStop').onclick=()=>{if(!chrono.start||chrono.stop)return;flush();send({...target},{chrono:{start:chrono.start,stop:Date.now()},cpr,ev:'Chronomètre arrêté'});};
+for(const b of $('agg').querySelectorAll('button'))b.onclick=()=>{agg=+b.dataset.m;lastAct=Date.now();aggN=0;for(const o of $('agg').querySelectorAll('button'))o.classList.toggle('on',o===b);};
+function worsen(){
+  if(role==='scope'||!agg||aggN>=2||!chrono.start||chrono.stop||Date.now()-lastAct<agg*60000)return;
+  const v={...target},w=WORSE[scen];
+  if(scen==='Arrêt cardiaque (FV)'){if(v.rhythm!=='fv'||cpr)return;v.rhythm='asys';}
+  else if(w&&!arrest(v.rhythm)){for(const k in w)v[k]=Math.round(Math.min(+$('f_'+k).max,Math.max(+$('f_'+k).min,v[k]+w[k]))*100)/100;}
+  else return;
+  aggN++;lastAct=Date.now();flush();send(v,{ramp:60,cpr,ev:'Aggravation automatique'});
+}
+let click=0;
+setInterval(()=>{
+  $('chrono').textContent='⏱ '+mmss(elapsed());
+  $('vText').textContent=vic.sexe+', '+vic.age+' · '+vic.circ+' · '+vic.plainte;
+  const items=Object.entries(EXAM).filter(([k])=>force[k]).map(([k,n])=>{const b=document.createElement('b');b.textContent=n+' : '+vic[k]+(k==='gcs'?'/15':k==='eva'?'/10':'');return b;});
+  const sig=items.map(i=>i.textContent).join('|');if($('vExam').dataset.sig!==sig){$('vExam').dataset.sig=sig;$('vExam').replaceChildren(...items);}
+  $('cprBox').classList.toggle('hide',!cpr);
+  if(cpr){const t=Math.max(0,(Date.now()-cprAt)/1000),left=120-(t%120),swap=t>=120&&t%120<6;
+    $('cprText').textContent=swap?'RELAIS !':'RCP 110/min · relais dans '+mmss(Math.ceil(left)-0.001);}
+  worsen();
+},250);
+setInterval(()=>{
+  if(!cpr||role!=='scope'||!sound||!ac)return;
+  const o=ac.createOscillator(),n=ac.createGain();o.type='square';o.frequency.value=1500;
+  n.gain.setValueAtTime(.08,ac.currentTime);n.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.04);
+  o.connect(n).connect(ac.destination);o.start();o.stop(ac.currentTime+.05);
+},545);
 
 /* rôle de la tablette */
 function setRole(r){
@@ -559,7 +654,7 @@ async function publish(){
 
 function connect(){
   unsub.forEach(u=>u&&u());unsub=[];
-  target={...PRESETS["Adulte au repos"]};from={...target};ramp=0;rev=0;resetId=0;fReset=0;scen='Adulte au repos';cpr=false;isScope=role==='scope';force={};done=[];log=[];remote=null;
+  target={...PRESETS["Adulte au repos"]};from={...target};ramp=0;rev=0;resetId=0;fReset=0;scen='Adulte au repos';cpr=false;isScope=role==='scope';force={};done=[];log=[];remote=null;vic={...VIC["Adulte au repos"]};chrono={start:0,stop:0};cprAt=0;aggN=0;fillVic();
   reset();fill(target);gestures();showLog();
   if(!db){$('sync').textContent='Mode un seul appareil';return;}
   cmd=db.doc('scope/'+poste);stDoc=db.doc('status/'+poste);
