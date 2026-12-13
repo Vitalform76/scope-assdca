@@ -24,6 +24,7 @@ header b{margin-right:auto}header button,header select{padding:6px 9px;font-size
   <b>Scope d'entraînement ASSDCA<small>SIMULATION – pas un dispositif médical</small></b>
   <span id="sync" style="color:var(--mut);font-size:12px">Connexion…</span>
   <select id="poste" aria-label="Poste" style="min-height:48px"><option value="A">Poste A</option><option value="B">Poste B</option><option value="C">Poste C</option><option value="D">Poste D</option></select>
+  <b id="link" style="margin:0;font-size:15px"></b>
   <button id="bFull">Plein écran</button>
   <button id="bSound">Son : coupé</button>
   <button id="bView" class="pri">Vue formateur</button>
@@ -68,7 +69,8 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 </style>
 <div id="role">
   <h1 style="font-size:20px">Que fait cette tablette ?</h1>
-  <p id="solo" class="hide" style="color:var(--al)">Version sans liaison entre tablettes : utilise un seul appareil.</p>
+  <p id="solo" class="hide" style="color:var(--al)">Liaison entre tablettes indisponible : utilise un seul appareil.</p>
+  <label id="codeBox" class="hide">Code de séance affiché sur le scope (pour la télécommande)<br><input id="code" maxlength="6" autocapitalize="characters" autocomplete="off" style="font-size:28px;text-align:center;width:220px;min-height:56px;text-transform:uppercase"></label>
   <button id="rScope" class="pri">Écran scope<br><small style="font-weight:400">pour les secouristes</small></button>
   <button id="rRemote">Télécommande<br><small style="font-weight:400">pour le formateur</small></button>
   <p style="color:var(--mut)">Sur l'écran scope, maintiens le titre 3 secondes pour revenir à ce choix.</p>
@@ -146,6 +148,7 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
   <button id="newv" class="big">Nouvelle victime (retire les capteurs et vide le journal)</button>
 </section>
 
+<script src="peerjs.min.js"></script>
 <script>
 (()=>{
 const $=id=>document.getElementById(id);
@@ -391,8 +394,71 @@ function setRole(r){
   $('solo').classList.toggle('hide',!!db);
   $('bView').textContent=r==='remote'?'Vue scope':'Vue formateur';
 }
-$('rScope').onclick=()=>setRole('scope');
-$('rRemote').onclick=()=>setRole('remote');
+/* liaison directe entre tablettes (version GitHub) */
+let link=null;
+function peerDb(){
+  const store={},mine=new Set(),subs={},conns=new Set();
+  let peer=null,host=false,code='',timer=0;
+  const say=t=>{$('link').textContent=t;};
+  const snap=p=>({exists:p in store,data:()=>store[p]});
+  const emit=p=>(subs[p]||[]).forEach(f=>f(snap(p)));
+  const tx=(c,path)=>{try{if(c.open)c.send({path,data:store[path]});}catch(e){}};
+  const state=()=>say(conns.size?'● Relié · '+code:(host?'Code : '+code+' · en attente':'○ Recherche de '+code+'…'));
+  function receive(m){
+    if(!m||typeof m.path!=='string'||!m.data||typeof m.data!=='object')return;
+    const [kind,post]=m.path.split('/');
+    if(post!=='A')return;
+    if(kind==='status'&&host)return;
+    if(kind!=='status'&&kind!=='scope')return;
+    if(kind==='scope'&&store[m.path]&&!(m.data.rev>store[m.path].rev))return;
+    store[m.path]=m.data;emit(m.path);
+  }
+  function wire(c){
+    c.on('open',()=>{conns.add(c);state();for(const p in store)if(host||mine.has(p))tx(c,p);});
+    c.on('data',m=>{receive(m);if(host&&m&&m.path==='scope/A')conns.forEach(o=>o!==c&&tx(o,m.path));});
+    const gone=()=>{conns.delete(c);state();if(!host)retry();};
+    c.on('close',gone);c.on('error',gone);
+  }
+  function retry(){clearTimeout(timer);timer=setTimeout(()=>{if(!peer||peer.destroyed)return open();if(peer.disconnected)peer.reconnect();if(!host&&!conns.size)dial();},3000);}
+  const dial=()=>{if(peer&&peer.open)wire(peer.connect('assdca-scope-'+code,{reliable:true}));};
+  function open(){
+    const p=peer=host?new Peer('assdca-scope-'+code):new Peer();
+    p.on('open',()=>{if(p!==peer)return;state();if(!host)dial();});
+    p.on('connection',c=>host&&wire(c));
+    p.on('disconnected',()=>p===peer&&retry());
+    p.on('error',e=>{
+      if(p!==peer)return;
+      if(e.type==='peer-unavailable'){say('○ Aucun scope avec le code '+code);return retry();}
+      if(e.type==='unavailable-id'){p.destroy();say('Code déjà utilisé, nouvel essai…');return retry();}
+      say('Liaison impossible, nouvel essai…');retry();
+    });
+  }
+  return {
+    start(isHost,c){
+      clearTimeout(timer);if(peer)peer.destroy();conns.clear();
+      host=isHost;code=c;state();open();
+    },
+    stop(){clearTimeout(timer);if(peer)peer.destroy();peer=null;conns.clear();say('');},
+    doc:path=>({
+      set:async d=>{store[path]=d;mine.add(path);emit(path);conns.forEach(c=>tx(c,path));},
+      onSnapshot:cb=>{(subs[path]=subs[path]||[]).push(cb);setTimeout(()=>cb(snap(path)),0);return()=>{subs[path]=subs[path].filter(f=>f!==cb);};}
+    })
+  };
+}
+const ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function scopeCode(){
+  let c='';try{c=localStorage.getItem('code')||'';}catch(e){}
+  if(!/^[A-Z2-9]{6}$/.test(c)){c=[...crypto.getRandomValues(new Uint8Array(6))].map(n=>ABC[n%ABC.length]).join('');try{localStorage.setItem('code',c);}catch(e){}}
+  return c;
+}
+$('rScope').onclick=()=>{setRole('scope');if(link)link.start(true,scopeCode().toUpperCase());};
+$('rRemote').onclick=()=>{
+  if(link){
+    const c=$('code').value.trim().toUpperCase();
+    if(!/^[A-Z2-9]{6}$/.test(c)){$('code').focus();$('code').placeholder='6 caractères';return;}
+    setRole('remote');link.start(false,c);
+  }else setRole('remote');
+};
 let hold=0;const title=document.querySelector('header b');
 title.style.userSelect='none';title.style.webkitUserSelect='none';title.style.webkitTouchCallout='none';
 title.onpointerdown=()=>{hold=setTimeout(()=>setRole(null),3000);};
@@ -439,7 +505,7 @@ function connect(){
     const d=s.exists?s.data():null;
     if(d&&d.values){
       fReset=d.resetId||0;
-      if(!filled){filled=true;apply(d,true);fill(target);}else apply(d,false);
+      if(!filled){filled=true;apply(d,true);fill(target);}else{apply(d,false);if(!isScope)fill(target);}
     }else filled=true;
   },fail));
   unsub.push(stDoc.onSnapshot(s=>{
@@ -458,6 +524,11 @@ try{const p=localStorage.getItem('poste');if(['A','B','C','D'].includes(p)){post
 
 (async()=>{
   try{db=window.claude?await window.claude.use('db'):null;}catch(e){db=null;}
+  if(!db&&window.Peer){
+    db=link=peerDb();poste='A';
+    for(const id of ['poste','sync'])$(id).classList.add('hide');
+    $('codeBox').classList.remove('hide');
+  }
   connect();
   $('bView').classList.toggle('hide',!!db);
   $('solo').classList.toggle('hide',!!db);
