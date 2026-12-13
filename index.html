@@ -21,7 +21,7 @@ header{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;b
 header b{margin-right:auto}header button,header select{padding:6px 9px;font-size:14px}header small{color:var(--al);font-weight:700;display:block;font-size:11px}
 </style>
 <header>
-  <b>Scope d'entraînement ASSDCA · v4<small>SIMULATION – pas un dispositif médical</small></b>
+  <b>Scope d'entraînement ASSDCA · v5<small>SIMULATION – pas un dispositif médical</small></b>
   <span id="sync" style="color:var(--mut);font-size:12px">Connexion…</span>
   <select id="poste" aria-label="Poste" style="min-height:48px"><option value="A">Poste A</option><option value="B">Poste B</option><option value="C">Poste C</option><option value="D">Poste D</option></select>
   <b id="link" style="margin:0;font-size:15px"></b>
@@ -101,7 +101,7 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 .grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:8px}
 .grid>button{min-height:0;overflow:hidden;border-radius:14px;font-size:clamp(13px,2.2vh,19px);font-weight:700;padding:4px}
 #shows{grid-template-columns:repeat(2,minmax(0,1fr))}
-.grid label{display:flex;flex-direction:column;gap:4px;min-height:0;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:6px;font-size:13px;font-weight:700;text-align:center}
+.grid label,.grid .card{display:flex;flex-direction:column;gap:4px;min-height:0;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:6px;font-size:13px;font-weight:700;text-align:center}
 .grid select,.step{flex:1;min-height:0;width:100%}
 .grid select{font-size:16px;font-weight:700}
 .step{display:flex;gap:4px}.step button{min-width:48px;min-height:0;font-size:28px;padding:0;background:#1a262d}
@@ -168,8 +168,7 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
         <label>Glycémie g/L<input type="number" id="f_gly" min="0" max="6" step="0.01" data-s="0.1"></label>
         <label>Évolution vers ces valeurs<select id="f_ramp"><option value="0">Immédiate</option><option value="30">En 30 secondes</option><option value="120">En 2 minutes</option><option value="300">En 5 minutes</option></select></label>
       </div>
-      <button id="send" class="pri big">Envoyer au scope</button>
-    </div>
+          </div>
     <div class="tab hide" id="tShow">
       <div class="grid" id="shows"></div>
     </div>
@@ -363,8 +362,10 @@ let cmd=null,stDoc=null,unsub=[],fReset=0,db=null,ready=false,remoteAt=-1e9;
 const fill=d=>{for(const n of [...KEYS,'rhythm'])$('f_'+n).value=+d[n]===d[n]?Math.round(d[n]*100)/100:d[n];};
 for(const i of document.querySelectorAll('input[data-s]')){
   const w=document.createElement('div');w.className='step';i.before(w);
-  const mk=(t,sg)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=e=>{e.preventDefault();const n=(parseFloat(i.value)||0)+sg*+i.dataset.s;i.value=Math.round(Math.min(+i.max,Math.max(+i.min,n))*100)/100;};return b;};
+  const mk=(t,sg)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=e=>{e.preventDefault();const n=(parseFloat(i.value)||0)+sg*+i.dataset.s;i.value=Math.round(Math.min(+i.max,Math.max(+i.min,n))*100)/100;auto();};return b;};
   w.append(mk('−',-1),i,mk('+',1));
+  // un <label> transformerait un appui sur le titre en appui sur « − »
+  const label=w.closest('label'),card=document.createElement('div');card.className='card';card.append(...label.childNodes);label.replaceWith(card);i.setAttribute('aria-label',card.firstChild.textContent);
 }
 const read=()=>{const v={rhythm:$('f_rhythm').value};for(const n of KEYS){const i=$('f_'+n),x=parseFloat(i.value);v[n]=Number.isFinite(x)?Math.min(+i.max,Math.max(+i.min,x)):target[n];}return v;};
 async function send(values,opt){
@@ -390,6 +391,7 @@ const EFFECTS={
 };
 const ROSC={rhythm:'sinus',fc:95,spo:90,fr:10,sys:100,dia:60};
 function gesture(name){
+  flush();
   const v={...target};
   const did=[...done.filter(n=>n!==name&&!(name.endsWith('la RCP')&&n.endsWith('la RCP'))),name];
   const tx=(values,o)=>send(values,{done:did,...o});
@@ -410,11 +412,15 @@ function gestures(){
 }
 for(const [name,d] of Object.entries(PRESETS)){
   const b=document.createElement('button');b.textContent=name;b.dataset.i=ICON[name]||'';
-  b.onclick=()=>{fill(d);send(d,{scen:name,ev:'Scénario : '+name,ramp:0});};
+  b.onclick=()=>{clearTimeout(pending);pending=0;fill(d);send(d,{scen:name,ev:'Scénario : '+name,ramp:0});};
   $('presets').append(b);
 }
-$('send').onclick=()=>send(read(),{ramp:+$('f_ramp').value,cpr,ev:'Réglage du formateur'});
-$('newv').onclick=()=>{log=[];send(PRESETS["Adulte au repos"],{newVictim:true,scen:'Adulte au repos'});};
+/* envoi automatique : une courte pause regroupe les appuis successifs */
+let pending=0;
+const flush=()=>{if(!pending)return;clearTimeout(pending);pending=0;send(read(),{ramp:+$('f_ramp').value,cpr,ev:'Réglage du formateur'});};
+const auto=()=>{clearTimeout(pending);$('msg').textContent='Mise à jour…';pending=setTimeout(flush,600);};
+for(const n of [...KEYS,'rhythm'])$('f_'+n).addEventListener('change',auto);
+$('newv').onclick=()=>{clearTimeout(pending);pending=0;log=[];send(PRESETS["Adulte au repos"],{newVictim:true,scen:'Adulte au repos'});};
 $('copy').onclick=async()=>{
   const t='Journal poste '+poste+' – '+scen+'\n'+shown().map(e=>e.h+' '+e.t).join('\n');
   try{await navigator.clipboard.writeText(t);$('msg').textContent='Journal copié.';}catch(e){$('msg').textContent='Copie refusée par la tablette.';}
@@ -436,7 +442,7 @@ function marks(){
   const every=Object.keys(SHOW).every(k=>force[k]);
   $('all').classList.toggle('on',every);$('all').textContent=every?'✓ Tout est affiché (toucher pour masquer)':'Tout afficher sur le scope';
 }
-function show(next,label){send({...target},{force:next,ramp:0,cpr,ev:label});}
+function show(next,label){flush();send({...target},{force:next,ramp:0,cpr,ev:label});}
 $('shows').replaceChildren(...Object.entries(SHOW).map(([k,n])=>{const b=document.createElement('button');b.textContent=n;b.dataset.k=k;b.dataset.i=ICON[k];b.onclick=()=>show({...force,[k]:!force[k]},(force[k]?'Masqué : ':'Affiché : ')+n);return b;}));
 $('all').onclick=()=>{const every=Object.keys(SHOW).every(k=>force[k]);show(every?{}:Object.fromEntries(Object.keys(SHOW).map(k=>[k,true])),every?'Valeurs masquées':'Toutes les valeurs affichées');};
 for(const t of $('tabs').children)t.onclick=()=>{for(const o of $('tabs').children){o.classList.toggle('on',o===t);$(o.dataset.t).classList.toggle('hide',o!==t);}};
@@ -578,7 +584,7 @@ function connect(){
     restored=true;ready=true;showLog();mirror();
   },fail));
 }
-$('poste').onchange=()=>{poste=$('poste').value;try{localStorage.setItem('poste',poste);}catch(e){}connect();};
+$('poste').onchange=()=>{clearTimeout(pending);pending=0;poste=$('poste').value;try{localStorage.setItem('poste',poste);}catch(e){}connect();};
 $('bFull').onclick=async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen();}catch(e){$('bFull').textContent='Plein écran refusé';}};
 try{const p=localStorage.getItem('poste');if(['A','B','C','D'].includes(p)){poste=p;$('poste').value=p;}}catch(e){}
 
